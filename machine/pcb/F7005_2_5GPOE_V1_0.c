@@ -12,10 +12,15 @@
  * Neither cage has a LOS or a TX-disable pin wired, link state comes from the
  * SerDes.
  *
- * Unlike the other 4+2 boards the two SFP EEPROMs sit on separate I2C buses,
- * measured on the board:
- *   left cage:  SDA0 = GPIO47, SCL0 = GPIO46
- *   right cage: SDA1 = GPIO49, SCL1 = GPIO48
+ * Unlike the other 4+2 boards the two SFP EEPROMs sit on separate I2C buses.
+ * Note that at least two I2C routings exist under this PCB marking (see the
+ * discussion on PR #1038): the two cages are swapped between them. The routing
+ * below is the one measured on hardware, verify it per unit:
+ *   left cage:  SDA1 = GPIO49, SCL1 = GPIO48
+ *   right cage: SDA0 = GPIO47, SCL0 = GPIO46
+ *
+ * If a cage reports "I2C read failed" while MOD-DEF0 sees the module, try the
+ * opposite assignment before suspecting the module.
  *
  * The T25S40 fitted here cannot be read in DIO mode, so the definition sets
  * flash_sio and flash_init() uses single-IO reads.
@@ -26,24 +31,21 @@
 
 __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
-	.n_sfp = 2,
-	.log_to_phys_port = {0, 0, 0, 6, 1, 2, 3, 4, 5},
-	.phys_to_log_port = {4, 5, 6, 7, 8, 3, 0, 0, 0},
-	.is_sfp = {0, 0, 0, 2, 0, 0, 0, 0, 1},
+	.log_to_phys_port = { NOP, NOP, NOP, 6, 1, 2, 3, 4, 5 },
 
-	// Left SFP+ cage, front-panel port 5 -> logical port 8
-	.sfp_port[0].pin_detect = GPIO38,
-	.sfp_port[0].pin_los = GPIO_NA,
-	.sfp_port[0].pin_tx_disable = GPIO_NA,
-	.sfp_port[0].sds = 1,
-	.sfp_port[0].i2c = I2CBUS( GPIO47_I2C_SDA0, GPIO46_I2C_SCL0 ),
+	// Right SFP+ cage, front-panel port 6 -> logical port 3, MAC_SDS0
+	.sds_settings[0].usage = SDS_SFP,
+	.sds_settings[0].sds_settings_t.sfp.pin_detect = GPIO37,
+	.sds_settings[0].sds_settings_t.sfp.pin_los = GPIO_NA,
+	.sds_settings[0].sds_settings_t.sfp.pin_tx_disable = GPIO_NA,
+	.sds_settings[0].sds_settings_t.sfp.i2c = I2CBUS( GPIO47_I2C_SDA0, GPIO46_I2C_SCL0 ),
 
-	// Right SFP+ cage, front-panel port 6 -> logical port 3
-	.sfp_port[1].pin_detect = GPIO37,
-	.sfp_port[1].pin_los = GPIO_NA,
-	.sfp_port[1].pin_tx_disable = GPIO_NA,
-	.sfp_port[1].sds = 0,
-	.sfp_port[1].i2c = I2CBUS( GPIO49_I2C_SDA1, GPIO48_I2C_SCL1 ),
+	// Left SFP+ cage, front-panel port 5 -> logical port 8, MAC_SDS1
+	.sds_settings[1].usage = SDS_SFP,
+	.sds_settings[1].sds_settings_t.sfp.pin_detect = GPIO38,
+	.sds_settings[1].sds_settings_t.sfp.pin_los = GPIO_NA,
+	.sds_settings[1].sds_settings_t.sfp.pin_tx_disable = GPIO_NA,
+	.sds_settings[1].sds_settings_t.sfp.i2c = I2CBUS( GPIO49_I2C_SDA1, GPIO48_I2C_SCL1 ),
 
 	.reset_pin = GPIO_NA,		// no reset button fitted
 	.flash_sio = 1,			// T25S40, not readable in DIO mode
