@@ -1,38 +1,14 @@
 #define MACHINE_CHIPSET RTL8372
 #include "machine_defs.h"
 
-/*
- * NPA AP-7024-2.5G on PCB F7005-2.5GPOE-V1.0 (RTL8372N, 4 x 2.5G RJ45 + 2 x SFP+).
- * `regget 4` reports 0x83727000 and the boot console prints "Detecting CPU:
- * RTL8372N"; MACHINE_CHIPSET selects the RTL8372 family, the N variant is
- * detected at boot.
- *
- * Physical RJ45 1-4 map to logical 4-7.  The left SFP+ cage is front-panel
- * port 5 on SDS1 (logical 8), the right one port 6 on SDS0 (logical 3).
- * Neither cage has a LOS or a TX-disable pin wired, link state comes from the
- * SerDes.
- *
- * Unlike the other 4+2 boards the two SFP EEPROMs sit on separate I2C buses.
- * Note that at least two I2C routings exist under this PCB marking (see the
- * discussion on PR #1038): the two cages are swapped between them. The routing
- * below is the one measured on hardware, verify it per unit:
- *   left cage:  SDA1 = GPIO49, SCL1 = GPIO48
- *   right cage: SDA0 = GPIO47, SCL0 = GPIO46
- *
- * If a cage reports "I2C read failed" while MOD-DEF0 sees the module, try the
- * opposite assignment before suspecting the module.
- *
- * The T25S40 fitted here cannot be read in DIO mode, so the definition sets
- * flash_sio and flash_init() uses single-IO reads.
- *
- * The LED wiring is the one of the FG-4GT-2SX family; the stock firmware's
- * LED global enable value is restored in the init hook below.
- */
+/* NPA AP-7024-2.5G, PCB F7005-2.5GPOE-V1.0 */
 
 __code const struct machine machine = {
 	MACHINE_COMMON_SETTING,
 	.log_to_phys_port = { NOP, NOP, NOP, 6, 1, 2, 3, 4, 5 },
 
+	// Each cage is on its own I2C bus and the two are swapped on some units
+	// of this PCB, so check the assignment per unit.
 	// Right SFP+ cage, front-panel port 6 -> logical port 3, MAC_SDS0
 	.sds_settings[0].usage = SDS_SFP,
 	.sds_settings[0].sds_settings_t.sfp.pin_detect = GPIO37,
@@ -51,7 +27,6 @@ __code const struct machine machine = {
 	.flash_sio = 1,			// T25S40, not readable in DIO mode
 	.high_leds = { .mux = LED_27 | LED_28_SYS | LED_29, .enable = LED_28_SYS | LED_29 },
 	.port_led_set = { 0, 0, 0, 1, 0, 0, 0, 0, 1},
-	/* Ports 1-4 (RJ45) use LED set 0, ports 5-6 (SFP+) use set 1. */
 	.led_sets = {
 		{ /* RJ45 ports 1-4: Green = 2.5G, Yellow = 1G and below */
 			/* LEDID0 - Green LED: 2.5G link and activity */
@@ -82,7 +57,6 @@ __code const struct machine machine = {
 	};
 
 MACHINE_CUSTOM_INIT(
-	/* Stock value for LED_GLB_IO_EN; without it the solid LED conditions do
-	 * not drive the port lamps. */
+	// Stock value, the port lamps do not light without it.
 	REG_SET(RTL837X_REG_LED_GLB_IO_EN, 0x7624155b);
 )
